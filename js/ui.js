@@ -65,10 +65,10 @@ export function feuille(titre, corps, { fermeture, classe = '' } = {}) {
   return d;
 }
 export const fermerFeuilles = () => $$('dialog[open]').forEach(d => d.close());
-export function confirmer(titre, texte, bouton) {
+export function confirmer(titre, texte, bouton, non = 'Garder') {
   return new Promise(ok => {
     let oui = false;
-    const d = feuille(titre, `<p>${esc(texte)}</p><div class="duo"><button type="button" class="btn doux" data-fermer>Garder</button><button type="button" class="btn danger" data-oui>${esc(bouton)}</button></div>`, { fermeture: () => ok(oui) });
+    const d = feuille(titre, `<p>${esc(texte)}</p><div class="duo"><button type="button" class="btn doux" data-fermer>${esc(non)}</button><button type="button" class="btn danger" data-oui>${esc(bouton)}</button></div>`, { fermeture: () => ok(oui) });
     $('[data-oui]', d).onclick = () => { oui = true; d.close(); };
   });
 }

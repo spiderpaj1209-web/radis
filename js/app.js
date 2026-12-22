@@ -9,15 +9,16 @@ import * as progres from './progres.js';
 import * as moi from './moi.js';
 import * as profil from './profil.js';
 import * as sante from './sante.js';
+import * as nuage from './nuage.js';
 
 const ONGLETS = [['journal', 'Journal'], ['recettes', 'Recettes'], ['jeune', 'Jeûne'], ['profil', 'Profil']];
 const ROUTES = {
   journal: { f: (d) => journal.rendre(d), o: 'journal' }, repas: { f: (r, d) => journal.rendreRepas(r, d), o: 'journal' }, ajout: { f: (r, d) => ajout.rendre(r, d), o: 'journal', apres: ajout.apres },
   jeune: { f: jeune.rendre, o: 'jeune' }, recettes: { f: cuisine.rendre, o: 'recettes', apres: cuisine.apres }, recette: { f: id => cuisine.rendreRecette(id), o: 'recettes' },
   courses: { f: cuisine.rendreCourses, o: 'recettes', apres: cuisine.apresCourses }, menus: { f: cuisine.rendreMenus, o: 'recettes' },
-  progres: { f: progres.rendre, o: 'profil' }, profil: { f: profil.rendre, o: 'profil' }, reglages: { f: moi.rendre, o: 'profil', apres: moi.apres }, sante: { f: sante.rendre, o: 'profil' },
+  progres: { f: progres.rendre, o: 'profil' }, profil: { f: profil.rendre, o: 'profil' }, reglages: { f: moi.rendre, o: 'profil', apres: moi.apres }, sante: { f: sante.rendre, o: 'profil' }, compte: { f: nuage.rendre, o: 'profil' },
 };
-const actions = { ...journal.actions, ...ajout.actions, ...jeune.actions, ...cuisine.actions, ...progres.actions, ...moi.actions, ...profil.actions, ...sante.actions, retour: () => (history.length > 1 ? history.back() : aller('#/recettes')) };
+const actions = { ...journal.actions, ...ajout.actions, ...jeune.actions, ...cuisine.actions, ...progres.actions, ...moi.actions, ...profil.actions, ...sante.actions, ...nuage.actions, retour: () => (history.length > 1 ? history.back() : aller('#/recettes')) };
 const formulaires = { ...ajout.formulaires, ...cuisine.formulaires, ...moi.formulaires };
 
 export const aller = h => { if (location.hash === h) redessiner(); else location.hash = h; };
@@ -59,5 +60,5 @@ $('#nav').innerHTML = `<span class="marque">Radis</span>${ONGLETS.map(([id, n]) 
 bulles();
 siErreur(() => message('Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'));
 try { await charger(); } catch { document.body.classList.add('panne'); $('#ecran').innerHTML = '<section class="bloc texte"><h1>Mémoire bloquée</h1><p>Radis garde tes données dans le navigateur, mais celui-ci refuse (navigation privée ?). Ouvre Radis dans une fenêtre normale.</p></section>'; throw new Error('IndexedDB indisponible'); }
-theme(); redessiner();
+theme(); await nuage.demarrer(); redessiner();
 if ('serviceWorker' in navigator && !/[?&]sanscache/.test(location.search)) navigator.serviceWorker.register('sw.js').catch(() => {});

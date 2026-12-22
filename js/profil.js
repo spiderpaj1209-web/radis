@@ -5,6 +5,7 @@ import { esc, $, nb, fK, fKu, auj, ic, feuille, rond } from './ui.js';
 import { bilanDate, butKcal, poidsJour } from './journal.js';
 import { OBJ } from './moi.js';
 import { redessiner } from './app.js';
+import { carte as carteCompte, connecte } from './nuage.js';
 
 const AVATARS = ['🙂', '😎', '🤓', '🥷', '🧑‍🚀', '🧑‍🍳', '🦊', '🐱', '🐶', '🐼', '🦁', '🐸'];
 export const REGIMES = { standard: ['🍗', 'Standard'], poisson: ['🐟', 'Pescétarien'], vege: ['🥚', 'Végétarien'], vegan: ['🌱', 'Vegan'] };
@@ -19,6 +20,7 @@ export function rendre() {
   <section class="bloc moi-c" aria-label="Ma carte"><button class="r-rond" data-a="carte" aria-label="Changer ma carte">${rond(b.budget ? b.k / b.budget : 0, { epais: 14 })}<i aria-hidden="true">${esc(p.avatar || AVATARS[0])}</i></button>
     <div><h2>${esc(p.nom || 'Moi')}</h2><p class="traits"><span>🎂 ${p.age} ans</span><span>${DESSIN[p.objectif] || '✨'} ${OBJ[p.objectif][0]}</span><span>${g[0]} ${g[1]}</span></p>
     <div class="deux-c"><p><span>${b.reste < 0 ? 'Cal en trop' : 'Cal restantes'}</span><b>${fK(Math.abs(b.reste))}</b></p><p><span>Pas</span><b>${nb(C.pasDuJour(lireJour(d)))}</b></p></div></div></section>
+  ${connecte() ? '' : carteCompte()}
   <section aria-labelledby="t-av"><div class="s-tete"><h2 id="t-av">Mes progrès</h2><a class="plus" href="#/progres">Analyse</a></div>
     <div class="bloc avancee"><h3>${phrase}</h3><small>${but ? part >= 1 ? 'Objectif atteint, bravo !' : sem ? `encore ${sem} semaine${sem > 1 ? 's' : ''} avant ton objectif` : 'Mets ton objectif à jour quand tu veux.' : 'Garde le cap, jour après jour.'}</small>
       ${but ? `<div class="rail" role="img" aria-label="${Math.round(part * 100)} % du chemin"><div style="width:${Math.max(5, part * 100).toFixed(1)}%"></div></div><div class="bouts"><span>${nb(poids, 1)} kg ${Math.abs(ecart) >= 0.05 ? `<i>${ecart < 0 ? '▼' : '▲'} ${nb(Math.abs(ecart), 1)} kg</i>` : ''}</span><span>${nb(p.poidsCible, 1)} kg</span></div>` : `<p class="gros">${nb(poids, 1)} kg</p>`}</div></section>
@@ -27,6 +29,7 @@ export function rendre() {
     <ul class="objectifs"><li>Nutrition : ${g[1]}</li><li>Objectif : ${OBJ[p.objectif][0].toLowerCase()}</li><li>Poids : ${nb(but ? p.poidsCible : poids, 1)} kg</li><li>Calories : ${fKu(butKcal(d))}</li><li>Objectif de pas : ${nb(r.pasBut)}</li></ul></section>
   <section aria-labelledby="t-su"><div class="s-tete"><h2 id="t-su">Suivi automatique</h2></div>
     <a class="bloc programme" href="#/sante"><i class="l-e" aria-hidden="true">⌚</i><span><b>Apple Watch</b><small>${r.montre ? 'Branchée : calories comptées une seule fois' : 'Pas encore branchée'}</small></span>${ic('droite')}</a></section>
+  ${connecte() ? carteCompte() : ''}
   </div></div>`;
 }
 export const actions = {

@@ -1,4 +1,4 @@
-// Mémoire de l'appli : tout reste sur l'appareil (IndexedDB), rien ne part sur un serveur.
+// Mémoire de l'appli : tout est enregistré sur l'appareil (IndexedDB). Avec un compte, nuage.js en garde une copie en ligne.
 const DEPART = () => ({
   profil: null,
   reglages: {
@@ -31,18 +31,32 @@ function fusionner(section, v) {
 export async function charger() {
   base = await ouvrir();
   const cles = await transaction('readonly', s => s.getAllKeys()), vals = await transaction('readonly', s => s.getAll());
-  cles.forEach((c, i) => {
-    if (c.startsWith('jour:')) etat.jours[c.slice(5)] = vals[i];
-    else if (SECTIONS.includes(c)) etat[c] = fusionner(c, vals[i]);
-  });
+  cles.forEach((c, i) => poser(c, vals[i]));
 }
+
+// ---------- clés (« profil », « jour:2026-12-22 ») : utilisées par la synchronisation et entre onglets ----------
+export const estCle = c => /^jour:\d{4}-\d{2}-\d{2}$/.test(c) || (c !== 'jours' && SECTIONS.includes(c));
+const poser = (c, v) => {
+  if (!estCle(c)) return;
+  if (!c.startsWith('jour:')) etat[c] = v === undefined ? DEPART()[c] : fusionner(c, v);
+  else if (v === undefined) delete etat.jours[c.slice(5)]; else etat.jours[c.slice(5)] = v;
+};
+/** Valeurs enregistrées des clés demandées (toutes sans argument). */
+export async function lireCles(voulues) {
+  const [cles, vals] = await Promise.all([transaction('readonly', s => s.getAllKeys()), transaction('readonly', s => s.getAll())]), v = voulues && new Set(voulues);
+  return new Map(cles.map((c, i) => [c, vals[i]]).filter(([c]) => estCle(c) && (!v || v.has(c))));
+}
+/** Écrit une valeur venue d'un autre appareil, sans la renvoyer. */
+export function ecrireCle(c, v) { poser(c, v); return transaction('readwrite', s => (v === undefined ? s.delete(c) : s.put(v, c))).then(() => canal?.postMessage([c])); }
+const crochets = []; export const siSauve = f => crochets.push(f);
+const canal = globalThis.BroadcastChannel && globalThis.document ? new BroadcastChannel('radis') : null;
+export const siAutreOnglet = f => { if (canal) canal.onmessage = async e => { const m = await lireCles(e.data); for (const c of e.data) poser(c, m.get(c)); f(); }; };
 const surErreur = [];
 export const siErreur = f => surErreur.push(f);
 export async function sauver(section, cle) {
-  try {
-    if (section === 'jours') await transaction('readwrite', s => s.put(etat.jours[cle], 'jour:' + cle));
-    else await transaction('readwrite', s => s.put(etat[section], section));
-  } catch (e) { surErreur.forEach(f => f(e)); }
+  const c = section === 'jours' ? 'jour:' + cle : section, t = transaction('readwrite', s => s.put(section === 'jours' ? etat.jours[cle] : etat[section], c));
+  crochets.forEach(f => f(c)); // après le début de l'écriture : qui relit ensuite voit déjà la nouvelle valeur
+  try { await t; canal?.postMessage([c]); } catch (e) { surErreur.forEach(f => f(e)); }
 }
 
 export const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -70,13 +84,13 @@ export function verifierSauvegarde(texte) {
   return d;
 }
 export async function importer(texte) {
-  const d = verifierSauvegarde(texte);
-  await vider();
-  for (const c of SECTIONS) if (d[c] !== undefined) etat[c] = c === 'jours' ? d.jours : fusionner(c, d[c]);
-  for (const c of SECTIONS) if (c !== 'jours') await sauver(c);
-  for (const k of Object.keys(etat.jours)) await sauver('jours', k);
+  const d = verifierSauvegarde(texte), n = DEPART(), avant = await lireCles();
+  for (const c of SECTIONS) if (d[c] !== undefined) n[c] = c === 'jours' ? d.jours : fusionner(c, d[c]);
+  const E = [...SECTIONS.filter(c => c !== 'jours').map(c => [c, n[c]]), ...Object.entries(n.jours).map(([k, j]) => ['jour:' + k, j])];
+  await transaction('readwrite', s => { s.clear(); for (const [c, v] of E) s.put(v, c); }); // en une fois : tout ou rien
+  Object.assign(etat, n); const cles = [...new Set([...avant.keys(), ...E.map(e => e[0])])]; cles.forEach(c => crochets.forEach(f => f(c))); canal?.postMessage(cles);
 }
 export async function vider() {
-  await transaction('readwrite', s => s.clear());
-  Object.assign(etat, DEPART());
+  const cles = [...(await lireCles()).keys()]; await transaction('readwrite', s => s.clear());
+  Object.assign(etat, DEPART()); canal?.postMessage(cles);
 }
